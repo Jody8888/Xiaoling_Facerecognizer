@@ -4,23 +4,57 @@
 
 当前版本已经支持以下流程：
 
-1. 你先对“每个人的人脸轨迹”分别运行 OpenFace
-2. 得到“一个人对应一个 OpenFace CSV”
-3. 使用本项目对这些 CSV 做二次处理
-4. 输出最终特征 CSV
+1. 输入原始视频
+2. 调用 OpenFace 的多人脸视频程序
+3. 按人物拆分结果
+4. 计算每个人的疲劳 / 动作幅度特征
+5. 输出最终特征 CSV
 
-当前版本还 **不包含** 以下能力：
+同时也支持另一条兼容路径：
 
-- 从原始多人视频自动检测所有人脸
-- 自动为多人分配稳定 `person_id`
-- 自动裁剪每个人的人脸轨迹
-- 自动批量调用 OpenFace 处理原始视频
+1. 已经有 OpenFace 单人 CSV
+2. 直接聚合生成最终特征 CSV
 
-也就是说，**当前输入不是原始视频，而是 OpenFace 输出的单人 CSV 文件目录**。
+需要注意：
+
+- 当前视频模式依赖 OpenFace 多人脸输出中的 `face_id`
+- 在 11 人同屏、遮挡、交叉运动明显的场景下，`person_id` 稳定性仍可能受影响
+- 更强的外部跟踪器版本暂未接入
 
 ## 2. 输入格式
 
-### 2.1 输入方式
+当前支持两种输入模式：
+
+1. 原始视频输入
+2. OpenFace CSV 目录输入
+
+### 2.1 原始视频输入方式
+
+使用命令：
+
+```bash
+python3 -m src.main process-video \
+  --video /path/to/input.mp4 \
+  --openface-bin /path/to/FaceLandmarkVidMulti \
+  --output-csv /path/to/features.csv
+```
+
+参数说明：
+
+- `--video`：原始输入视频
+- `--openface-bin`：OpenFace 多人脸程序路径，通常是 `FaceLandmarkVidMulti`
+- `--output-csv`：最终输出特征 CSV 路径
+- `--work-dir`：OpenFace 中间结果目录，可选
+- `--config`：配置文件路径，可选
+- `--video-id`：可选，强制指定输出中的 `video_id`
+
+当前视频模式对 OpenFace 的要求：
+
+- 需要 OpenFace 已经安装完成
+- 需要可直接从命令行执行 `FaceLandmarkVidMulti`
+- OpenFace 输出 CSV 中需要包含 `face_id`、关键点、AU、头姿、时间戳等字段
+
+### 2.2 OpenFace CSV 输入方式
 
 程序输入是一个目录：
 
@@ -58,7 +92,7 @@ openface_outputs/
 
 如果你希望强制指定 `video_id`，可以在命令行中通过 `--video-id` 传入。
 
-### 2.2 OpenFace CSV 必要字段
+### 2.3 OpenFace CSV 必要字段
 
 输入 CSV 至少应包含以下字段：
 
@@ -81,7 +115,7 @@ openface_outputs/
 - `AU45_r` 用于眼部闭合辅助特征
 - `AU25_r / AU26_r` 用于辅助识别打哈欠
 
-### 2.3 输入示例
+### 2.4 输入示例
 
 示例文件位于：
 
@@ -89,7 +123,18 @@ openface_outputs/
 
 ## 3. 如何运行
 
-### 3.1 基本命令
+### 3.1 方式一：输入原始视频
+
+在项目根目录执行：
+
+```bash
+python3 -m src.main process-video \
+  --video /path/to/input.mp4 \
+  --openface-bin /path/to/FaceLandmarkVidMulti \
+  --output-csv outputs/features.csv
+```
+
+### 3.2 方式二：输入 OpenFace CSV 目录
 
 在项目根目录执行：
 
@@ -101,10 +146,10 @@ python3 -m src.main aggregate-openface \
 
 含义：
 
-- `--input-dir`：输入 CSV 目录
-- `--output-csv`：最终输出 CSV 路径
+- `process-video`：输入原始视频直接处理
+- `aggregate-openface`：输入已有 OpenFace CSV 目录进行聚合
 
-### 3.2 指定配置文件
+### 3.3 指定配置文件
 
 默认配置文件是：
 
@@ -119,7 +164,7 @@ python3 -m src.main aggregate-openface \
   --config config/default.toml
 ```
 
-### 3.3 强制指定 video_id
+### 3.4 强制指定 video_id
 
 如果输入 CSV 的文件名不方便解析 `video_id`，可以手动传入：
 
@@ -294,28 +339,39 @@ demo_video,p001,0,0.000000,3.000000,1.500000,1.000000,0.012500,0.000000,0.000000
 
 ## 8. 注意事项
 
-### 8.1 当前不是端到端视频版本
+### 8.1 当前已经支持视频直输，但依赖 OpenFace
 
-当前不能直接输入原始多人视频就完成全部处理。  
-你需要先准备好每个人的 OpenFace CSV。
+当前可以直接输入原始视频，但前提是：
+
+- 本机已经安装 OpenFace
+- 你可以提供 `FaceLandmarkVidMulti` 可执行文件路径
 
 ### 8.2 多人同屏时的推荐流程
 
-建议实际使用时按这个顺序：
+当前程序的视频模式内部逻辑是：
 
-1. 先做人脸检测与多人跟踪
+1. 调 OpenFace 多人脸程序
+2. 根据 OpenFace 输出的 `face_id` 分人
+3. 对每个人聚合生成特征
+
+因此它能直接跑通，但不一定是多人复杂场景下最稳的版本。
+
+如果你后续追求更高稳定性，建议升级为：
+
+1. 先做人脸检测与外部跟踪
 2. 为每个人生成单人人脸轨迹
 3. 对每条轨迹分别运行 OpenFace
-4. 把这些单人 CSV 输入本工具
+4. 再进入当前聚合模块
 
 ### 8.3 person_id 的稳定性
 
-当前程序不会自己重新识别人物身份。  
-它只会读取你给出的单人 CSV，并从文件名解析 `person_id`。
+当前 `process-video` 模式下，`person_id` 来源于 OpenFace 输出的 `face_id`。
+
+也就是说：
 
 所以：
 
-- `person_id` 是否稳定，取决于前面的多人脸跟踪是否稳定
+- `person_id` 是否稳定，取决于 OpenFace 多人脸跟踪是否稳定
 
 ## 9. 常见问题
 
@@ -348,13 +404,30 @@ demo_video,p001,0,0.000000,3.000000,1.500000,1.000000,0.012500,0.000000,0.000000
 - 分别按 `person_id` 处理
 - 最终合并到一个输出 CSV 里
 
+### 9.4 如果直接输入视频，输出里的人物编号是怎么来的？
+
+当前规则是：
+
+- 读取 OpenFace 多人脸结果中的 `face_id`
+- 映射成 `p001`、`p002`、`p003` 这样的 `person_id`
+
+例如：
+
+- `face_id = 0` -> `p001`
+- `face_id = 1` -> `p002`
+
 ## 10. 建议的使用方式
 
 如果你当前的目标是尽快得到可分析结果，建议这样使用：
 
-1. 准备每个人对应的 OpenFace CSV
-2. 按 `视频ID_人物ID.csv` 命名
-3. 运行本工具生成最终特征 CSV
+1. 优先尝试直接用 `process-video` 输入原始视频
+2. 检查输出中的 `person_id` 是否稳定
+3. 检查 `action_amplitude`、`perclos`、`blink_rate`、`mar_mean` 是否合理
+4. 如果多人场景下 `person_id` 不稳定，再切换到“先分轨、后聚合”的更强方案
+
+如果你已经有单人 OpenFace CSV，则建议：
+
+1. 按 `视频ID_人物ID.csv` 命名
+2. 运行 `aggregate-openface`
 4. 先人工检查 `action_amplitude`、`perclos`、`blink_rate`、`mar_mean` 是否合理
 5. 再进入标注和训练阶段
-

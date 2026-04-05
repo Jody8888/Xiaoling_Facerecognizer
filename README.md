@@ -4,6 +4,7 @@
 
 当前版本优先完成以下能力：
 
+- 输入原始视频，调用 OpenFace 后直接生成每个人的最终特征 CSV
 - 解析每个人的人脸轨迹对应的 OpenFace CSV
 - 计算疲劳相关与动作幅度相关特征
 - 按时间窗聚合
@@ -11,10 +12,10 @@
 
 ## 当前实现范围
 
-第一版将系统拆成两条路径：
+当前版本支持两条路径：
 
-1. 已有单人 OpenFace CSV 时，直接生成最终特征 CSV
-2. 预留完整视频处理接口，用于后续接入多人脸跟踪与 OpenFace 批处理
+1. 输入原始视频，调用 OpenFace 的多人脸程序后直接生成最终特征 CSV
+2. 已有单人 OpenFace CSV 时，直接生成最终特征 CSV
 
 ## 目录
 
@@ -34,6 +35,15 @@
 - 每个 CSV 是单人轨迹结果
 
 执行：
+
+```bash
+python3 -m src.main process-video \
+  --video /path/to/input.mp4 \
+  --openface-bin /path/to/FaceLandmarkVidMulti \
+  --output-csv /path/to/features.csv
+```
+
+或在已经有 OpenFace 单人 CSV 时执行：
 
 ```bash
 python3 -m src.main aggregate-openface \
@@ -62,9 +72,8 @@ python3 -m src.main aggregate-openface \
 
 ## 后续扩展
 
-后续将继续补充：
+限制说明：
 
-- 多人脸检测与跟踪
-- 自动裁剪单人轨迹
-- 自动调用 OpenFace
-- 端到端视频输入
+- `process-video` 当前依赖 OpenFace 多人脸输出中的 `face_id` 来区分人物
+- 如果同屏人数多、遮挡多，`face_id` 稳定性可能不足
+- 更强的外部跟踪器版本后续再补
