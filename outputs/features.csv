@@ -1,0 +1,2 @@
+video_id,person_id,window_index,t_start_sec,t_end_sec,t_center_sec,valid_frame_ratio,action_amplitude,perclos,blink_rate,blink_duration_mean,au45_mean,mar_mean,yawn_count,head_pose_var,pose_rx_mean,confidence_mean
+demo_video,p001,0,0.000000,3.000000,1.500000,1.000000,0.012500,0.000000,0.000000,,0.250000,0.699726,0,0.000044,0.003333,0.976667
